@@ -15,8 +15,7 @@ use crate::catalog::GROUPS;
 
 pub struct Workbench {
     focus: FocusHandle,
-    search: Entity<f2::Textarea>,
-    _search_subscription: Subscription,
+    catalog: Entity<ComponentCatalog>,
     title: Entity<f2::Textarea>,
     notes: Entity<f2::Textarea>,
     active_nav: String,
@@ -30,16 +29,7 @@ impl Workbench {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        let search = cx.new(|cx| {
-            f2::Textarea::new(window, cx)
-                .label("Search components")
-                .placeholder("Search components")
-        });
-        let search_subscription = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
-            if *event == InputEvent::Changed {
-                cx.notify();
-            }
-        });
+        let catalog = cx.new(|cx| ComponentCatalog::new(window, cx));
         let title = cx.new(|cx| {
             f2::Textarea::new(window, cx)
                 .label("Task title")
@@ -53,8 +43,7 @@ impl Workbench {
         });
         Self {
             focus,
-            search,
-            _search_subscription: search_subscription,
+            catalog,
             title,
             notes,
             active_nav: "overview".to_string(),
@@ -83,6 +72,30 @@ impl Workbench {
                     cx.notify();
                 });
             })
+    }
+}
+
+struct ComponentCatalog {
+    search: Entity<f2::Textarea>,
+    _search_subscription: Subscription,
+}
+
+impl ComponentCatalog {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let search = cx.new(|cx| {
+            f2::Textarea::new(window, cx)
+                .label("Search components")
+                .placeholder("Search components")
+        });
+        let search_subscription = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+            if *event == InputEvent::Changed {
+                cx.notify();
+            }
+        });
+        Self {
+            search,
+            _search_subscription: search_subscription,
+        }
     }
 
     fn group_cards(query: &str) -> impl IntoElement {
@@ -119,6 +132,28 @@ impl Workbench {
                             .children(names.into_iter().map(f2::Badge::new)),
                     )
             }))
+    }
+}
+
+impl Render for ComponentCatalog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let query = self.search.read(cx).text().trim().to_string();
+        let search = f2::SearchBox::new("component-search", &self.search);
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .child(Heading::h2("Fluent 2 component groups"))
+                    .child(search),
+            )
+            .child(Self::group_cards(&query))
     }
 }
 
@@ -271,8 +306,6 @@ impl Workbench {
             .child(f2::Input::new(&self.title));
         let notes_field =
             f2::Field::new("project-notes", "Notes").child(f2::Input::new(&self.notes));
-        let query = self.search.read(cx).text().trim().to_string();
-        let search = f2::SearchBox::new("component-search", &self.search);
 
         div()
             .id("fluent2-content")
@@ -446,17 +479,7 @@ impl Workbench {
                                     ),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .justify_between()
-                            .gap_3()
-                            .child(Heading::h2("Fluent 2 component groups"))
-                            .child(search),
-                    )
-                    .child(Self::group_cards(&query))
+                    .child(self.catalog.clone())
                     .child(
                         f2::Card::new()
                             .header(f2::CardHeader::new("More patterns"))
@@ -486,8 +509,7 @@ impl Workbench {
                                 crate::catalog::component_count()
                             )))
                             .child(div().flex_1())
-                            .child(f2::Spinner::new("loading-example"))
-                            .child(f2::Skeleton::new("skeleton-example").w_12().h_3()),
+                            .child(f2::Badge::new("Ready")),
                     )
                     .child(
                         f2::Text::new(SharedString::from(format!(
