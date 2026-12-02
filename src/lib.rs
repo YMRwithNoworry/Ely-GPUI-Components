@@ -17,6 +17,7 @@ pub mod editor;
 pub mod feedback;
 pub mod files;
 pub mod finance;
+pub mod fluent2;
 pub mod forms;
 pub mod generative;
 pub mod git;

@@ -89,6 +89,10 @@ name = "gallery"
 path = "examples/gallery/main.rs"
 
 [[example]]
+name = "fluent2"
+path = "examples/fluent2/main.rs"
+
+[[example]]
 name = "docs_hello"
 path = "examples/docs/hello.rs"
 

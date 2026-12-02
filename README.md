@@ -39,11 +39,14 @@ Ely runs beside Longbridge's [GPUI Kit](https://gpui-kit.com) in one window, on 
 ```sh
 cargo run --example gallery
 cargo run --example gallery -- --page buttons
+cargo run --example fluent2   # Fluent 2-style project and component groups
 cargo run --example gallery -- --capture shots   # macOS: PNG of every page, light and dark
 ELY_GALLERY_ASSETS=https://example.com/gallery/assets/ scripts/web.sh dist   # for the browser
 ```
 
 In a browser, `?page=buttons&story=icon-button&theme=dark` draws one section alone; `examples/gallery/stories.json` lists them all.
+
+The Fluent 2 example uses the `ely_gpui_component::fluent2` namespace and includes a 47-entry component crosswalk in [examples/fluent2/README.md](examples/fluent2/README.md).
 
 ## Website
 
