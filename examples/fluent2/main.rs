@@ -1,8 +1,9 @@
 mod catalog;
+mod panels;
 mod view;
 
-use ely_gpui_component::{fluent2::FluentProvider, Assets};
-use gpui::{px, size, App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
+use ely_gpui_component::{Assets, fluent2::FluentProvider};
+use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
@@ -20,6 +21,8 @@ fn main() {
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| {
+                #[cfg(feature = "performance-profiling")]
+                window.set_debug_frame_overlay_mode(gpui::DebugFrameOverlayMode::Full);
                 cx.new(|cx| view::Workbench::new(window, cx))
             })
             .expect("Fluent 2 example window failed to open");

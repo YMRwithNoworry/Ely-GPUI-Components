@@ -6,23 +6,24 @@ use ely_gpui_component::{
     typography::{Caption, Heading},
 };
 use gpui::{
-    div, prelude::FluentBuilder, AppContext, Context, Entity, FocusHandle, InteractiveElement,
-    IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window,
+    AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div,
+    prelude::FluentBuilder,
 };
 
-use crate::catalog::GROUPS;
+use crate::{
+    catalog::GROUPS,
+    panels::{Sidebar, TaskDetails, TaskList},
+};
 
 pub struct Workbench {
     focus: FocusHandle,
     catalog: Entity<ComponentCatalog>,
+    sidebar: Entity<Sidebar>,
+    task_list: Entity<TaskList>,
+    task_details: Entity<TaskDetails>,
     title: Entity<f2::Textarea>,
     notes: Entity<f2::Textarea>,
-    active_nav: String,
-    completed: bool,
-    sync: bool,
-    rating: u8,
-    saved: bool,
 }
 
 impl Workbench {
@@ -41,37 +42,18 @@ impl Workbench {
                 .multi_line(2, 4)
                 .placeholder("Add a short note")
         });
+        let sidebar = cx.new(|_| Sidebar::new());
+        let task_list = cx.new(|_| TaskList::new());
+        let task_details = cx.new(|_| TaskDetails::new(title.clone(), notes.clone()));
         Self {
             focus,
             catalog,
+            sidebar,
+            task_list,
+            task_details,
             title,
             notes,
-            active_nav: "overview".to_string(),
-            completed: false,
-            sync: true,
-            rating: 4,
-            saved: false,
         }
-    }
-
-    fn nav(
-        &self,
-        id: &'static str,
-        icon: f2::IconName,
-        label: &'static str,
-        cx: &mut Context<Self>,
-    ) -> f2::Nav {
-        let active = self.active_nav == id;
-        let selected = id.to_string();
-        let owner = cx.entity();
-        f2::Nav::new(id, icon, label)
-            .active(active)
-            .on_click(move |_, cx| {
-                owner.update(cx, |this, cx| {
-                    this.active_nav = selected.clone();
-                    cx.notify();
-                });
-            })
     }
 }
 
@@ -171,13 +153,10 @@ impl Render for Workbench {
         } else {
             "Dark mode"
         };
-        let completed = self.completed;
-        let synced = self.sync;
-        let rating = self.rating;
-        let saved = self.saved;
         let task_title = self.title.clone();
         let task_notes = self.notes.clone();
-        let owner = cx.entity();
+        let task_list = self.task_list.clone();
+        let task_details = self.task_details.clone();
 
         FocusScope::new(&self.focus)
             .root()
@@ -216,11 +195,8 @@ impl Render for Workbench {
                                     .on_click(move |_, _, cx| {
                                         task_title.update(cx, |input, cx| input.set_text("", cx));
                                         task_notes.update(cx, |input, cx| input.set_text("", cx));
-                                        owner.update(cx, |this, cx| {
-                                            this.completed = false;
-                                            this.saved = false;
-                                            cx.notify();
-                                        });
+                                        task_list.update(cx, |list, cx| list.reset(cx));
+                                        task_details.update(cx, |details, cx| details.reset(cx));
                                     }),
                             ),
                     ),
@@ -230,82 +206,27 @@ impl Render for Workbench {
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .child(self.sidebar(cx))
-                    .child(self.content(completed, synced, rating, saved, cx)),
+                    .child(self.sidebar.clone())
+                    .child(self.content(cx)),
             )
     }
 }
 
 impl Workbench {
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = cx.theme();
-        let colors = &theme.colors;
+    fn task_panels(&self) -> impl IntoElement + use<> {
         div()
-            .flex_none()
-            .w_56()
             .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .border_r_1()
-            .border_color(colors.border)
-            .bg(colors.surface)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_3()
-                    .child(f2::Icon::new(f2::IconName::Box))
-                    .child(Heading::h4("Northstar Studio")),
-            )
-            .child(self.nav("overview", f2::IconName::Inbox, "Overview", cx))
-            .child(self.nav("tasks", f2::IconName::Check, "My tasks", cx))
-            .child(self.nav("people", f2::IconName::Users, "People", cx))
-            .child(self.nav("components", f2::IconName::Layers, "Components", cx))
-            .child(self.nav("settings", f2::IconName::Settings, "Settings", cx))
-            .child(div().flex_1())
-            .child(f2::Persona::new("profile-maya", "Maya Chen"))
+            .flex_wrap()
+            .items_start()
+            .gap_3()
+            .child(self.task_list.clone())
+            .child(self.task_details.clone())
     }
 
-    fn content(
-        &self,
-        completed: bool,
-        synced: bool,
-        rating: u8,
-        saved: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn content(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme();
         let colors = &theme.colors;
         let muted = theme.colors.fg_muted;
-        let owner = cx.entity();
-        let tasks = f2::List::new()
-            .divided()
-            .child(
-                f2::ListItem::new("task-tokens", "Align the color tokens")
-                    .description("Fluent neutral and brand roles")
-                    .leading(f2::Avatar::new("owner-lena", "Lena Ortiz"))
-                    .trailing(f2::Badge::new("In progress")),
-            )
-            .child(
-                f2::ListItem::new("task-fields", "Review form fields")
-                    .description("Input, validation and helper text")
-                    .leading(f2::Avatar::new("owner-eli", "Eli Morgan"))
-                    .trailing(f2::Badge::new("Today")),
-            )
-            .child(
-                f2::ListItem::new("task-overlays", "Check overlay focus")
-                    .description("Dialog, popover and drawer flows")
-                    .leading(f2::Avatar::new("owner-sam", "Sam Rivera"))
-                    .trailing(f2::Badge::new("Next")),
-            );
-        let owner_field = f2::Field::new("project-title", "Task title")
-            .description("This title appears in the project list.")
-            .child(f2::Input::new(&self.title));
-        let notes_field =
-            f2::Field::new("project-notes", "Notes").child(f2::Input::new(&self.notes));
 
         div()
             .id("fluent2-content")
@@ -394,91 +315,7 @@ impl Workbench {
                                     .child(Caption::new("3 reviewers assigned")),
                             ),
                     )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_start()
-                            .gap_3()
-                            .child(
-                                f2::Card::new()
-                                    .flex_1()
-                                    .min_w_80()
-                                    .header(f2::CardHeader::new("Upcoming work"))
-                                    .child(tasks)
-                                    .child(
-                                        f2::Checkbox::new(
-                                            "task-review",
-                                            if completed {
-                                                f2::CheckState::On
-                                            } else {
-                                                f2::CheckState::Off
-                                            },
-                                        )
-                                        .label("Review handoff")
-                                        .on_change({
-                                            let owner = owner.clone();
-                                            move |checked, _, cx| {
-                                                owner.update(cx, |this, cx| {
-                                                    this.completed = checked;
-                                                    cx.notify();
-                                                });
-                                            }
-                                        }),
-                                    ),
-                            )
-                            .child(
-                                f2::Card::new()
-                                    .flex_1()
-                                    .min_w_64()
-                                    .header(f2::CardHeader::new("Task details"))
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .flex_col()
-                                            .gap_4()
-                                            .child(owner_field)
-                                            .child(notes_field)
-                                            .child(
-                                                f2::Switch::new("sync-setting", synced)
-                                                    .label("Sync changes")
-                                                    .on_change({
-                                                        let owner = owner.clone();
-                                                        move |value, _, cx| {
-                                                            owner.update(cx, |this, cx| {
-                                                                this.sync = value;
-                                                                cx.notify();
-                                                            });
-                                                        }
-                                                    }),
-                                            )
-                                            .child(
-                                                f2::Rating::new("project-rating", rating)
-                                                    .max(5)
-                                                    .on_change({
-                                                        let owner = owner.clone();
-                                                        move |value, _, cx| {
-                                                            owner.update(cx, |this, cx| {
-                                                                this.rating = value;
-                                                                cx.notify();
-                                                            });
-                                                        }
-                                                    }),
-                                            )
-                                            .child(
-                                                f2::Button::new(
-                                                    "save-task",
-                                                    if saved { "Saved" } else { "Save task" },
-                                                )
-                                                    .primary()
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.saved = true;
-                                                        cx.notify();
-                                                    })),
-                                            ),
-                                    ),
-                            ),
-                    )
+                    .child(self.task_panels())
                     .child(self.catalog.clone())
                     .child(
                         f2::Card::new()

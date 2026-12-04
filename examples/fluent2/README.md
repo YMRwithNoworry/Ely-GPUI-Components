@@ -6,6 +6,12 @@ Run the desktop sample from the repository root:
 cargo run --example fluent2
 ```
 
+The release build shows GPUI frame-duration statistics with this feature:
+
+```powershell
+cargo run --release --example fluent2 --features performance-profiling
+```
+
 It opens a project workspace with the Fluent 2 light and dark brand palettes, interactive task controls, and all 47 entries from the Fluent 2 React overview arranged into functional groups. The catalog uses Ely's existing GPUI implementations through `ely_gpui_component::fluent2`.
 
 | Fluent 2 component | Ely GPUI counterpart |

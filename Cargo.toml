@@ -11,6 +11,7 @@ publish = false
 [features]
 default = ["runtime_shaders"]
 runtime_shaders = ["gpui_platform/runtime_shaders"]
+performance-profiling = ["gpui/profiler"]
 test-support = ["gpui/test-support", "gpui/leak-detection"]
 
 [dependencies]
